@@ -1,62 +1,125 @@
-import { Boxes, CheckCircle2, CircleDot, UploadCloud } from "lucide-react";
+import {
+  Boxes,
+  CheckCircle2,
+  UploadCloud,
+  SlidersHorizontal,
+  ClipboardList,
+  ChevronRight,
+} from "lucide-react";
 
 const STEPS = [
-  { id: 1, label: "1. Upload File" },
-  { id: 2, label: "2. Pre-Processed" },
-  { id: 3, label: "3. Optimized" },
+  {
+    id: 1,
+    label: "Upload Data",
+    icon: UploadCloud,
+  },
+  {
+    id: 2,
+    label: "Choose Preferences",
+    icon: SlidersHorizontal,
+  },
+  {
+    id: 3,
+    label: "View Recommendations",
+    icon: ClipboardList,
+  },
 ];
 
-export default function Navbar({ step }) {
+export default function Navbar({ step = 1 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-border bg-card/95 shadow-sm backdrop-blur">
+
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+
+        {/* Application branding */}
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <Boxes className="h-5 w-5" />
+
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <Boxes className="h-6 w-6" />
           </div>
+
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-foreground leading-tight">
-              SupplyChainX
-            </h1>
+            <div className="text-xl font-bold tracking-tight text-foreground">
+              SupplyChain<span className="text-primary">X</span>
+            </div>
+
             <p className="text-xs text-muted-foreground">
-              Universal File Ingestion &amp; GA Decision Support System
+              Smart Purchase Planning
             </p>
           </div>
+
         </div>
 
-        <nav aria-label="Optimization workflow" className="flex flex-wrap items-center gap-1.5">
-          {STEPS.map((s, idx) => {
-            const isDone = step > s.id;
-            const isCurrent = step === s.id;
-            return (
-              <div key={s.id} className="flex items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                    isDone
-                      ? "border-success/30 bg-success-muted text-success"
-                      : isCurrent
-                        ? "border-primary/40 bg-indigo-soft text-primary"
-                        : "border-border bg-muted text-muted-foreground"
-                  }`}
+        {/* User progress indicator */}
+        <nav
+          aria-label="Purchase planning progress"
+          className="w-full lg:w-auto"
+        >
+          <ol className="flex flex-wrap items-center gap-2">
+
+            {STEPS.map((item, index) => {
+              const isCompleted = step > item.id;
+              const isCurrent = step === item.id;
+              const Icon = item.icon;
+
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-center gap-2"
+                  aria-current={isCurrent ? "step" : undefined}
                 >
-                  {isDone ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  ) : isCurrent ? (
-                    <CircleDot className="h-3.5 w-3.5" />
-                  ) : (
-                    <UploadCloud className="h-3.5 w-3.5 opacity-60" />
+
+                  <div
+                    className={`inline-flex items-center gap-2
+                      rounded-full border px-3 py-2
+                      text-xs font-medium transition-all
+                      ${
+                        isCompleted
+                          ? "border-success/30 bg-success-muted text-success"
+                          : isCurrent
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-muted text-muted-foreground"
+                      }`}
+                  >
+
+                    {isCompleted ? (
+                      <CheckCircle2
+                        className="h-4 w-4"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Icon
+                        className="h-4 w-4"
+                        aria-hidden="true"
+                      />
+                    )}
+
+                    <span>
+                      {item.id}. {item.label}
+                    </span>
+
+                    {isCompleted && (
+                      <span className="sr-only">
+                        Completed
+                      </span>
+                    )}
+
+                  </div>
+
+                  {index < STEPS.length - 1 && (
+                    <ChevronRight
+                      className="hidden h-4 w-4 text-muted-foreground sm:block"
+                      aria-hidden="true"
+                    />
                   )}
-                  {s.label}
-                </span>
-                {idx < STEPS.length - 1 && (
-                  <span className="hidden text-muted-foreground/50 sm:inline" aria-hidden="true">
-                    &rarr;
-                  </span>
-                )}
-              </div>
-            );
-          })}
+
+                </li>
+              );
+            })}
+
+          </ol>
         </nav>
+
       </div>
     </header>
   );

@@ -1,32 +1,9 @@
-/*
- * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * - Keep every @import in this top block, above @theme and the rest of the file. Install an
- *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in index.html and name the family in a --font-* token in @theme inline below.
- */
+/* SupplyChainX • Tailwind CSS v4 */
 @import "tailwindcss" source(none);
-@source "../src";
 @import "tw-animate-css";
+@source "../src";
 
 @custom-variant dark (&:is(.dark *));
-
-/*
- * Design system definition.
- *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
- *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
- */
 
 @theme inline {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
@@ -80,105 +57,320 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Shared aliases use the colours of the active theme. */
+:root, .dark {
+  --radius: 0.75rem;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --indigo-soft: var(--accent);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.984 0.003 247.858);
-  --foreground: oklch(0.208 0.042 265.755);
+  color-scheme: light;
+  --background: oklch(0.978 0.007 255);
+  --foreground: oklch(0.235 0.043 259);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.208 0.042 265.755);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.042 265.755);
-  --primary: oklch(0.511 0.232 264.052);
-  --primary-foreground: oklch(0.99 0.003 247.858);
-  --secondary: oklch(0.955 0.015 264.052);
-  --secondary-foreground: oklch(0.359 0.144 264.052);
-  --muted: oklch(0.965 0.007 247.896);
-  --muted-foreground: oklch(0.495 0.036 257.417);
-  --accent: oklch(0.945 0.025 264.052);
-  --accent-foreground: oklch(0.398 0.195 264.052);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0.003 247.858);
-  --success: oklch(0.527 0.154 150.069);
-  --success-foreground: oklch(0.99 0.003 150);
-  --success-muted: oklch(0.955 0.038 155.826);
-  --warning: oklch(0.646 0.178 65);
-  --warning-muted: oklch(0.962 0.045 85);
-  --indigo-soft: oklch(0.96 0.02 264.052);
-  --border: oklch(0.905 0.014 255.508);
-  --input: oklch(0.885 0.016 255.508);
-  --ring: oklch(0.511 0.232 264.052);
-  --chart-1: oklch(0.511 0.232 264.052);
-  --chart-2: oklch(0.596 0.145 163.225);
-  --chart-3: oklch(0.605 0.035 256.8);
-  --chart-4: oklch(0.68 0.17 240);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.511 0.232 264.052);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.511 0.232 264.052);
+  --primary: oklch(0.505 0.206 260);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.946 0.021 255);
+  --secondary-foreground: oklch(0.365 0.117 259);
+  --muted: oklch(0.958 0.009 254);
+  --muted-foreground: oklch(0.46 0.035 256);
+  --accent: oklch(0.953 0.024 258);
+  --accent-foreground: oklch(0.4 0.165 260);
+  --destructive: oklch(0.49 0.188 25);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.427 0.103 164);
+  --success-foreground: oklch(1 0 0);
+  --success-muted: oklch(0.962 0.033 164);
+  --warning: oklch(0.44 0.108 54);
+  --warning-muted: oklch(0.971 0.047 87);
+  --border: oklch(0.89 0.016 255);
+  --input: oklch(0.765 0.033 255);
+  --chart-2: oklch(0.563 0.125 168);
+  --chart-3: oklch(0.535 0.045 251);
+  --chart-4: oklch(0.579 0.16 305);
+  --chart-5: oklch(0.663 0.15 59);
+  --elevation: 0 2px 4px oklch(0.24 0.045 258 / 4%),
+               0 8px 24px oklch(0.24 0.045 258 / 4%);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
-}
-
-@layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
-  body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-display);
-  }
+  --background: oklch(0.172 0.027 258);
+  --foreground: oklch(0.962 0.009 252);
+  --card: oklch(0.229 0.034 258);
+  --primary: oklch(0.775 0.125 254);
+  --primary-foreground: oklch(0.178 0.044 258);
+  --secondary: oklch(0.318 0.047 256);
+  --secondary-foreground: oklch(0.91 0.035 254);
+  --muted: oklch(0.284 0.035 257);
+  --muted-foreground: oklch(0.778 0.03 251);
+  --accent: oklch(0.318 0.079 259);
+  --accent-foreground: oklch(0.876 0.065 253);
+  --destructive: oklch(0.785 0.133 24);
+  --destructive-foreground: oklch(0.18 0.03 23);
+  --success: oklch(0.8 0.127 164);
+  --success-foreground: oklch(0.16 0.028 165);
+  --success-muted: oklch(0.304 0.055 166);
+  --warning: oklch(0.855 0.123 83);
+  --warning-muted: oklch(0.316 0.067 64);
+  --border: oklch(0.357 0.035 257);
+  --input: oklch(0.553 0.043 254);
+  --chart-2: oklch(0.748 0.14 167);
+  --chart-3: oklch(0.707 0.036 248);
+  --chart-4: oklch(0.75 0.138 302);
+  --chart-5: oklch(0.81 0.14 71);
+  --elevation: 0 4px 18px oklch(0.08 0.02 258 / 22%);
 }
 
 @utility font-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  main :where(p, h2, h3, h4, legend, [role="alert"]) {
+    overflow-wrap: anywhere;
+  }
+
+  button, input, a, summary {
+    scroll-margin-block: 6rem 1rem;
+  }
+
+  button:enabled, summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :where(button, a, input, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  input::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+@layer components {
+  main .grid > *, main fieldset {
+    min-width: 0;
+  }
+
+  main button.bg-primary, main input[type="search"] {
+    min-height: 2.75rem;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  main button svg {
+    flex-shrink: 0;
+  }
+
+  main a[download] {
+    text-underline-offset: 0.2em;
+  }
+
+  main :is(.overflow-x-auto, .overflow-auto) {
+    overscroll-behavior-inline: contain;
+  }
+
+  main table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  main th {
+    font-weight: 600;
+  }
+
+  main td {
+    overflow-wrap: anywhere;
+  }
+
+  main .overflow-x-auto :is(th, td.text-right) {
+    white-space: nowrap;
+  }
+
+  main .overflow-x-auto td:not(.text-right, [colspan]) {
+    min-width: 7rem;
+    max-width: 18rem;
+  }
+}
+
+/* Make the upload area, the active choice and the result cards distinct. */
+main .bg-card.shadow-xs {
+  box-shadow: var(--elevation);
+}
+
+main .border-dashed.border-border {
+  border-color: var(--input);
+  background-color: var(--background);
+}
+
+aside label:has(input[type="radio"]:checked) {
+  border-color: var(--primary);
+  background-color: var(--accent);
+}
+
+aside label:has(input[type="radio"]:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+main .bg-card > h3 + p.tabular-nums {
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+@media (hover: hover) {
+  main button.bg-primary:enabled:hover {
+    background: color-mix(in oklch, var(--primary) 88%, var(--foreground));
+  }
+
+  main .border-dashed.border-border:hover,
+  aside label:has(input[type="radio"]:enabled:not(:checked)):hover {
+    border-color: var(--primary);
+    background-color: color-mix(in oklch, var(--card) 50%, var(--accent));
+  }
+
+  main a[download]:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Recharts sets axis, legend and tooltip colours inline. */
+.recharts-wrapper .recharts-cartesian-axis-tick-value {
+  fill: var(--muted-foreground) !important;
+}
+
+.recharts-wrapper :is(.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line) {
+  stroke: var(--input);
+}
+
+.recharts-wrapper .recharts-legend-item-text {
+  color: var(--foreground) !important;
+  font-size: 0.8125rem;
+}
+
+.recharts-wrapper .recharts-tooltip-cursor {
+  fill: var(--muted);
+}
+
+.recharts-default-tooltip {
+  background-color: var(--popover) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius);
+  box-shadow: var(--elevation);
+  color: var(--popover-foreground);
+  font-size: 0.8125rem;
+  max-width: min(18rem, 70vw);
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.recharts-default-tooltip .recharts-tooltip-item {
+  color: var(--popover-foreground) !important;
+}
+
+/* Leave room for the content on small or short screens. */
+@media (width < 64rem) {
+  header.sticky {
+    position: static;
+  }
+}
+
+@media (height < 48rem) {
+  main aside {
+    position: static;
+  }
+}
+
+@media (width < 40rem) {
+  header nav ol:has([aria-current="step"]) {
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+
+  header nav ol:has([aria-current="step"]) li:not([aria-current]) > div {
+    padding: 0.5rem;
+  }
+
+  /* Keep every step name available to screen readers. */
+  header nav ol:has([aria-current="step"]) li:not([aria-current]) > div > span {
+    @apply sr-only;
+  }
+
+  main .bg-card.p-6, main aside.bg-card {
+    padding: 1rem;
+  }
+
+  main .border-dashed {
+    padding: 1.5rem 0.75rem;
+  }
+
+  main .bg-card button.bg-primary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  main input[type="search"] {
+    font-size: 1rem;
+    padding-right: 0.5rem;
+  }
+
+  main input[type="search"]::placeholder {
+    font-size: clamp(0.8125rem, 4vw, 0.875rem);
+  }
+
+  main .relative:has(> input[type="search"]) {
+    margin-inline: 1rem;
+  }
+
+  main .bg-card > .flex.p-5 {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(header, main) * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+  }
 }

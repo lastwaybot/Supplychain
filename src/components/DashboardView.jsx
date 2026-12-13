@@ -1,308 +1,304 @@
 import { useMemo, useState } from "react";
+import { Download, Search } from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  CheckCircle2,
-  Clock,
-  DollarSign,
-  Download,
-  Route,
-  Search,
-  TrendingDown,
-} from "lucide-react";
 
-import { sanitizeCsvCell } from "../engine/dispatchCsv.js";
+export function sanitizeCsvCell(value) {
+  const text = String(value ?? "");
+  return /^(?:[\t\r\n]|[\s\u200B]*[=+@\-＝＋＠－])/u.test(text) ? "'" + text : text;
+}
 
-export default function DashboardView({ baseline, optimization }) {
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
+const count = (n) => n.toLocaleString("en-US");
+function getCurrency(code) {
+  const normalized = String(code ?? "")
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z]{3}$/.test(normalized)) return null;
+  if (Intl.supportedValuesOf && !Intl.supportedValuesOf("currency").includes(normalized))
+    return null;
+  return normalized;
+}
+
+const days = (value) => value.toFixed(2) + (value === 1 ? " day" : " days");
+
+function SummaryCard({ title, value, detail }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
+      <h3 className="text-sm text-muted-foreground">{title}</h3>
+      <p className="mt-2 break-words text-xl font-bold tabular-nums">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+    </div>
+  );
+}
+
+function Comparison({ title, original, planned, format }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-card p-4">
+      <h3 className="font-semibold">{title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Reference {format(original)} · New plan {format(planned)}
+      </p>
+      <div className="mt-3 h-48">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={[{ original, planned }]} barGap={12}>
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis hide />
+            <YAxis
+              width={52}
+              tickFormatter={(value) => compact.format(value)}
+              tick={{ fontSize: 11 }}
+            />
+            <Tooltip labelFormatter={() => title} formatter={format} />
+            <Legend />
+            <Bar dataKey="original" name="Reference plan" fill="var(--chart-3)" maxBarSize={65} />
+            <Bar dataKey="planned" name="New plan" fill="var(--chart-1)" maxBarSize={65} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardView({
+  baseline,
+  optimization,
+  currency = "USD",
+  productName = "",
+  scenario = "",
+  shortage = 0,
+  points = false,
+  service = false,
+}) {
   const [query, setQuery] = useState("");
-  const { metrics, dispatchPlan, convergenceHistory } = optimization;
+  const [exportError, setExportError] = useState("");
+  const { metrics, dispatchPlan } = optimization;
+  const code = useMemo(() => getCurrency(currency), [currency]);
+  const unit = code || (points ? "cost points" : "cost units");
+  const formatter = useMemo(
+    () =>
+      new Intl.NumberFormat(code === "INR" ? "en-IN" : "en-US", {
+        ...(code ? { style: "currency", currency: code } : {}),
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    [code],
+  );
+  const money = (value) => formatter.format(value) + (code ? "" : " " + unit);
+  const note = String(scenario || "").trim();
 
-  const filteredPlan = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return dispatchPlan;
-    return dispatchPlan.filter(
-      (row) => row.warehouse.toLowerCase().includes(q) || row.store.toLowerCase().includes(q),
-    );
-  }, [dispatchPlan, query]);
+  const search = query.trim().toLowerCase();
+  const routes = dispatchPlan.filter(
+    (row) =>
+      row.warehouse.toLowerCase().includes(search) || row.store.toLowerCase().includes(search),
+  );
 
-  const costComparisonData = [
-    {
-      metric: "Total Cost ($)",
-      Baseline: baseline.totalCost,
-      "SupplyChainX GA": metrics.totalCost,
-    },
-  ];
+  const savings = Number((baseline.totalCost - metrics.totalCost).toFixed(2));
+  const timeSaved = Number((baseline.avgDeliveryDays - metrics.avgDeliveryDays).toFixed(2));
+  const demand = metrics.totalDemand + Math.max(0, Number(shortage) || 0);
+  const shortfall = Math.max(0, demand - metrics.totalAllocated);
+  const hasDemand = demand > 0;
+  const covered = hasDemand ? Math.min(100, (100 * metrics.totalAllocated) / demand) : 0;
+  const coverageLabel = shortfall > 0 && covered > 99.9 ? ">99.9%" : covered.toFixed(1) + "%";
+  const hasRoutes = dispatchPlan.length > 0;
 
-  const timeComparisonData = [
-    {
-      metric: "Avg Delivery (Days)",
-      Baseline: baseline.avgDeliveryDays,
-      "SupplyChainX GA": metrics.avgDeliveryDays,
-    },
-  ];
+  let costDetail = "Same cost as the reference plan";
+  if (savings !== 0) {
+    const direction = savings > 0 ? "lower" : "higher";
+    const percent =
+      baseline.totalCost > 0
+        ? ((Math.abs(savings) / baseline.totalCost) * 100).toFixed(2) + "% "
+        : "";
+    costDetail = "Cost is " + percent + direction + " than the reference plan";
+  }
 
-  const handleExportCsv = async () => {
-    const Papa = (await import("papaparse")).default;
-    const csv = Papa.unparse(
-      dispatchPlan.map((row) => ({
-        Warehouse: sanitizeCsvCell(row.warehouse),
-        "Retail Store": sanitizeCsvCell(row.store),
-        "Allocated Units": row.units,
-        "Unit Cost ($)": row.unitCost.toFixed(2),
-        "Total Cost ($)": row.totalCost.toFixed(2),
-        "Delivery Days": row.deliveryDays.toFixed(2),
-      })),
-    );
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "supplychainx-optimized-dispatch-plan.csv";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
+  let timeDetail = "Same average delivery time";
+  if (timeSaved !== 0) {
+    timeDetail =
+      days(Math.abs(timeSaved)) + (timeSaved > 0 ? " faster on average" : " slower on average");
+  }
+
+  async function downloadPlan() {
+    setExportError("");
+    try {
+      const Papa = (await import("papaparse")).default;
+      const csv = Papa.unparse(
+        dispatchPlan.map((row) => ({
+          Product: sanitizeCsvCell(productName),
+          Scenario: sanitizeCsvCell(note || "Calculated from uploaded values"),
+          "Cost basis": unit,
+          "Total units requested": demand,
+          "Unfilled units": shortfall,
+          [service ? "Shipping mode" : "Warehouse"]: sanitizeCsvCell(row.warehouse),
+          Destination: sanitizeCsvCell(row.store),
+          "Allocated Units": row.units,
+          ["Unit Cost (" + unit + ")"]: row.unitCost.toFixed(2),
+          ["Total Cost (" + unit + ")"]: row.totalCost.toFixed(2),
+          "Delivery Days": row.deliveryDays.toFixed(2),
+        })),
+      );
+      const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "supplychainx-delivery-plan.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setExportError("Could not download the plan. Please try again.");
+    }
+  }
 
   return (
-    <section className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Optimized Total Cost</span>
-            <DollarSign className="h-4 w-4 text-primary" />
-          </div>
-          <p className="mt-2 font-tabular text-2xl font-bold text-foreground">
-            $
-            {metrics.totalCost.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full bg-success-muted px-2 py-0.5 font-tabular font-semibold text-success">
-              <TrendingDown className="h-3 w-3" />
-              {metrics.costSavedPct >= 0
-                ? `${metrics.costSavedPct}% saved`
-                : `${Math.abs(metrics.costSavedPct)}% higher`}
-            </span>
-            <span className="text-muted-foreground">
-              vs. ${baseline.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-            </span>
-          </div>
-        </div>
+    <section className="min-w-0 space-y-5" aria-label="Delivery recommendations">
+      <div className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+        <h3 className="font-semibold">
+          {note ? "Scenario estimates" : "Plan comparison"}
+          {productName ? " · " + productName : ""}
+        </h3>
+        {note && <p className="text-warning">{note}</p>}
+        <p className="text-muted-foreground">
+          Savings compare the new plan with a calculated reference plan for the same allocated
+          quantity. Costs use {unit}.
+        </p>
+      </div>
+      {shortfall > 0 && (
+        <p
+          role="alert"
+          className="rounded-lg border border-warning/50 bg-warning-muted p-4 text-warning"
+        >
+          {count(shortfall)} {shortfall === 1 ? "unit remains" : "units remain"} unfilled. Costs and
+          times cover only the allocated units.
+        </p>
+      )}
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Avg Delivery Time</span>
-            <Clock className="h-4 w-4 text-primary" />
-          </div>
-          <p className="mt-2 font-tabular text-2xl font-bold text-foreground">
-            {metrics.avgDeliveryDays.toFixed(2)} days
-          </p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full bg-success-muted px-2 py-0.5 font-tabular font-semibold text-success">
-              {metrics.timeSavedPct >= 0
-                ? `${metrics.timeSavedPct}% faster`
-                : `${Math.abs(metrics.timeSavedPct)}% slower`}
-            </span>
-            <span className="text-muted-foreground">
-              vs. {baseline.avgDeliveryDays.toFixed(2)}d
-            </span>
-          </div>
-        </div>
+      {!hasDemand && (
+        <p role="status">No demand was recorded. Check the quantities in your file.</p>
+      )}
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Demand Fulfillment</span>
-            <CheckCircle2 className="h-4 w-4 text-success" />
-          </div>
-          <p className="mt-2 font-tabular text-2xl font-bold text-foreground">
-            {metrics.fulfillmentRate.toFixed(1)}%
-          </p>
-          <p className="mt-2 font-tabular text-xs text-muted-foreground">
-            {metrics.totalAllocated.toLocaleString()} / {metrics.totalDemand.toLocaleString()} units
-            allocated
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Active Routes</span>
-            <Route className="h-4 w-4 text-primary" />
-          </div>
-          <p className="mt-2 font-tabular text-2xl font-bold text-foreground">
-            {metrics.activeRoutes}
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">Warehouse-to-store dispatch lanes</p>
-        </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          title="Estimated delivery cost"
+          value={money(metrics.totalCost)}
+          detail={"Computed reference " + money(baseline.totalCost)}
+        />
+        <SummaryCard
+          title={savings < 0 ? "Extra cost" : "Estimated savings"}
+          value={money(Math.abs(savings))}
+          detail={costDetail}
+        />
+        <SummaryCard
+          title="Average delivery time"
+          value={hasRoutes ? days(metrics.avgDeliveryDays) : "—"}
+          detail={hasRoutes ? timeDetail : "No deliveries scheduled"}
+        />
+        <SummaryCard
+          title="Demand covered"
+          value={hasDemand ? coverageLabel : "—"}
+          detail={count(metrics.totalAllocated) + " of " + count(demand) + " units allocated"}
+        />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-          <h3 className="text-sm font-semibold text-foreground">
-            Baseline vs. SupplyChainX Optimized
-          </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Before and after Genetic Algorithm dispatch optimization
-          </p>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={costComparisonData}
-                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis
-                    dataKey="metric"
-                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  />
-                  <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="Baseline" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="SupplyChainX GA" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={timeComparisonData}
-                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis
-                    dataKey="metric"
-                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  />
-                  <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="Baseline" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="SupplyChainX GA" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+      {hasRoutes && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Comparison
+            title={"Delivery cost (" + unit + ")"}
+            original={baseline.totalCost}
+            planned={metrics.totalCost}
+            format={money}
+          />
+          <Comparison
+            title="Average delivery time (days)"
+            original={baseline.avgDeliveryDays}
+            planned={metrics.avgDeliveryDays}
+            format={days}
+          />
         </div>
-
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-          <h3 className="text-sm font-semibold text-foreground">GA Fitness Convergence Curve</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Best multi-objective fitness score across {convergenceHistory.length} generations (lower
-            is better)
-          </p>
-          <div className="mt-4 h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={convergenceHistory}
-                margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  dataKey="generation"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  domain={["auto", "auto"]}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="bestFitness"
-                  name="Best Fitness"
-                  stroke="var(--chart-1)"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      )}
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <h3 className="text-sm font-semibold text-foreground">Actionable Dispatch Plan</h3>
-            <p className="text-xs text-muted-foreground">
-              Showing {filteredPlan.length} of {dispatchPlan.length} active routes
+            <h2 className="text-lg font-semibold">What to send and where</h2>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              Showing {routes.length} of {dispatchPlan.length} routes
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter warehouse or store..."
-                className="rounded-lg border border-input bg-background py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export Optimized Plan (CSV)
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={!hasRoutes}
+            onClick={downloadPlan}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download all routes (CSV)
+          </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/60 text-muted-foreground">
+        {exportError && (
+          <p role="alert" className="px-5 pb-3 text-destructive">
+            {exportError}
+          </p>
+        )}
+
+        <div className="relative mx-5 mb-4">
+          <Search
+            className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search routes"
+            placeholder="Search routes"
+            className="w-full rounded-lg border border-input bg-background py-2.5 pl-10 pr-3 text-sm"
+          />
+        </div>
+
+        <div
+          className="max-h-96 overflow-x-auto overflow-y-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Shipment routes"
+        >
+          <table className="w-full text-left text-sm tabular-nums">
+            <thead className="sticky top-0 z-10 bg-muted text-muted-foreground">
               <tr>
-                <th className="px-5 py-2.5 font-semibold">Warehouse</th>
-                <th className="px-5 py-2.5 font-semibold">Retail Store</th>
-                <th className="px-5 py-2.5 text-right font-semibold">Allocated Units</th>
-                <th className="px-5 py-2.5 text-right font-semibold">Unit Cost</th>
-                <th className="px-5 py-2.5 text-right font-semibold">Total Cost</th>
-                <th className="px-5 py-2.5 text-right font-semibold">Delivery Days</th>
+                <th className="p-3">{service ? "Service" : "Send from"}</th>
+                <th className="p-3">Deliver to</th>
+                <th className="p-3 text-right">Units to send</th>
+                <th className="p-3 text-right">Cost per unit</th>
+                <th className="p-3 text-right">Route cost</th>
+                <th className="p-3 text-right">Delivery time</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredPlan.map((row, idx) => (
-                <tr key={`${row.warehouse}-${row.store}-${idx}`} className="hover:bg-muted/30">
-                  <td className="px-5 py-2.5 font-medium text-foreground">{row.warehouse}</td>
-                  <td className="px-5 py-2.5 text-foreground">{row.store}</td>
-                  <td className="px-5 py-2.5 text-right font-tabular font-semibold text-foreground">
-                    {row.units.toLocaleString()}
-                  </td>
-                  <td className="px-5 py-2.5 text-right font-tabular text-muted-foreground">
-                    ${row.unitCost.toFixed(2)}
-                  </td>
-                  <td className="px-5 py-2.5 text-right font-tabular font-semibold text-foreground">
-                    $
-                    {row.totalCost.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="px-5 py-2.5 text-right font-tabular text-muted-foreground">
-                    {row.deliveryDays.toFixed(1)} d
-                  </td>
+              {routes.map((row, index) => (
+                <tr key={[row.warehouse, row.store, index].join("-")} className="hover:bg-muted/40">
+                  <td className="p-3">{row.warehouse}</td>
+                  <td className="p-3">{row.store}</td>
+                  <td className="p-3 text-right font-semibold">{row.units.toLocaleString()}</td>
+                  <td className="p-3 text-right">{money(row.unitCost)}</td>
+                  <td className="p-3 text-right font-semibold">{money(row.totalCost)}</td>
+                  <td className="whitespace-nowrap p-3 text-right">{days(row.deliveryDays)}</td>
                 </tr>
               ))}
-              {filteredPlan.length === 0 && (
+              {routes.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
-                    No dispatch routes match &ldquo;{query}&rdquo;.
+                  <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                    {hasRoutes
+                      ? "No matching routes. Try another location."
+                      : "No shipments planned."}
                   </td>
                 </tr>
               )}

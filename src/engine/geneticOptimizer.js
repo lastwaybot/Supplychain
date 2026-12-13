@@ -198,7 +198,7 @@ function mutateShift(chromosome, warehouses, stores) {
   return repairAllocation(mutated, warehouses, stores);
 }
 
-export function runGeneticOptimization({
+function* optimizeGenerations({
   warehouses,
   stores,
   costMatrix,
@@ -272,6 +272,7 @@ export function runGeneticOptimization({
     }
 
     population = nextPopulation;
+    yield convergenceHistory[gen - 1];
   }
 
   const finalMetrics = evaluateAllocation(
@@ -326,4 +327,39 @@ export function runGeneticOptimization({
     },
     convergenceHistory,
   };
+}
+
+export function runGeneticOptimization(options) {
+  const search = optimizeGenerations(options);
+  let step = search.next();
+  while (!step.done) step = search.next();
+  return step.value;
+}
+
+// Yield to the browser between completed batches so the progress view can paint.
+export async function runGeneticOptimizationLive(options, onProgress, signal) {
+  const search = optimizeGenerations(options);
+  const total = options.generations ?? 120;
+  const batchSize = Math.max(1, Math.ceil(total / 40));
+  let batchStart = performance.now();
+  let completed = [];
+  while (true) {
+    signal?.throwIfAborted();
+    const step = search.next();
+    if (step.done) return step.value;
+    completed.push({ ...step.value });
+    const { generation } = step.value;
+    const elapsed = performance.now() - batchStart;
+    const boundary = generation % batchSize === 0;
+    const last = generation === total;
+    if (!boundary && !last && elapsed < 24) continue;
+    onProgress?.({ ...step.value }, completed);
+    completed = [];
+    signal?.throwIfAborted();
+    if (!last) {
+      const pause = boundary ? Math.max(0, 80 - elapsed) : 0;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      batchStart = performance.now();
+    }
+  }
 }

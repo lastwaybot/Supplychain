@@ -1,133 +1,103 @@
-import { Loader2, Lock, Play, SlidersHorizontal } from "lucide-react";
+import {
+  CheckCircle2,
+  Info,
+  Loader2,
+  Scale,
+  ShoppingCart,
+  SlidersHorizontal,
+  Truck,
+  Wallet,
+} from "lucide-react";
+
+const priorities = [
+  [80, "Save Money", "Give lower shipping costs more weight.", Wallet],
+  [50, "Balanced", "Give equal weight to cost and speed.", Scale],
+  [20, "Faster Delivery", "Give shorter delivery times more weight.", Truck],
+];
 
 export default function ControlSidebar({
-  disabled,
-  isOptimizing,
-  costWeight,
-  onCostWeightChange,
-  generations,
-  onGenerationsChange,
-  populationSize,
-  onPopulationSizeChange,
-  onRunOptimization,
+  ready,
+  busy = false,
+  weight = 50,
+  onChange,
+  onRun,
+  reviewed,
 }) {
-  const speedWeight = 100 - costWeight;
-
+  const locked = !ready || busy;
   return (
-    <aside className="rounded-xl border border-border bg-card p-5 shadow-xs lg:sticky lg:top-22">
-      <div className="flex items-center justify-between gap-2 border-b border-border pb-3.5">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">GA Control Panel</h2>
-        </div>
-        {disabled && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-            <Lock className="h-3 w-3" />
-            Locked
-          </span>
-        )}
-      </div>
-
-      <div className={`mt-5 space-y-5 ${disabled ? "pointer-events-none opacity-50" : ""}`}>
+    <aside className="rounded-xl border bg-card p-5 shadow-xs lg:sticky lg:top-24">
+      <div className="flex items-center gap-3 border-b pb-4">
+        <SlidersHorizontal
+          className="h-9 w-9 shrink-0 rounded-lg bg-accent p-2 text-primary"
+          aria-hidden="true"
+        />
         <div>
-          <div className="flex items-center justify-between text-xs font-medium">
-            <label htmlFor="cost-weight-slider" className="text-foreground">
-              Decision Priority
-            </label>
-            <span className="font-tabular text-primary">
-              {costWeight}% Cost / {speedWeight}% Speed
-            </span>
-          </div>
-          <input
-            id="cost-weight-slider"
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={costWeight}
-            disabled={disabled}
-            onChange={(e) => onCostWeightChange(Number(e.target.value))}
-            className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-secondary accent-primary"
-          />
-          <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-            <span>Delivery Speed</span>
-            <span>Cost Optimization</span>
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between text-xs font-medium">
-            <label htmlFor="generations-slider" className="text-foreground">
-              GA Generations
-            </label>
-            <span className="font-tabular text-foreground">{generations}</span>
-          </div>
-          <input
-            id="generations-slider"
-            type="range"
-            min={50}
-            max={300}
-            step={10}
-            value={generations}
-            disabled={disabled}
-            onChange={(e) => onGenerationsChange(Number(e.target.value))}
-            className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-secondary accent-primary"
-          />
-          <div className="mt-1 flex justify-between font-tabular text-[11px] text-muted-foreground">
-            <span>50</span>
-            <span>300</span>
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between text-xs font-medium">
-            <label htmlFor="population-slider" className="text-foreground">
-              Population Size
-            </label>
-            <span className="font-tabular text-foreground">{populationSize}</span>
-          </div>
-          <input
-            id="population-slider"
-            type="range"
-            min={40}
-            max={150}
-            step={10}
-            value={populationSize}
-            disabled={disabled}
-            onChange={(e) => onPopulationSizeChange(Number(e.target.value))}
-            className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-secondary accent-primary"
-          />
-          <div className="mt-1 flex justify-between font-tabular text-[11px] text-muted-foreground">
-            <span>40</span>
-            <span>150</span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={disabled || isOptimizing}
-          onClick={onRunOptimization}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isOptimizing ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Running Genetic Algorithm...
-            </>
-          ) : (
-            <>
-              <Play className="h-4 w-4" />
-              Run Genetic Optimization
-            </>
-          )}
-        </button>
-
-        {disabled && (
-          <p className="text-center text-xs text-muted-foreground">
-            Upload and pre-process a dataset to unlock optimization controls.
+          <h2 className="font-semibold">Planning Preferences</h2>
+          <p className="text-xs text-muted-foreground">
+            {ready && !busy && weight === 50
+              ? "Balanced is selected. You can generate a plan now."
+              : "Choose what matters most."}
           </p>
-        )}
+        </div>
       </div>
+      {!ready && (
+        <p className="mt-4 flex items-start gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          {reviewed
+            ? "Check the selected product or choose another one."
+            : "Upload a file to begin."}
+        </p>
+      )}
+      <fieldset disabled={locked} className="mt-5 space-y-3">
+        <legend className="text-sm font-semibold">What is your priority?</legend>
+        {priorities.map(([value, name, detail, Icon]) => (
+          <label
+            key={value}
+            className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 transition-colors focus-within:ring-2 focus-within:ring-primary ${locked ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${weight === value ? "border-primary bg-accent" : "border-border bg-card"}`}
+          >
+            <input
+              type="radio"
+              name="purchase-priority"
+              value={value}
+              className="sr-only"
+              checked={weight === value}
+              onChange={() => onChange(value)}
+            />
+            <Icon
+              aria-hidden="true"
+              className={`h-8 w-8 shrink-0 rounded-lg p-1.5 ${weight === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+            />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1 text-sm font-semibold">
+                {name}
+                {weight === value && (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="ml-auto h-4 w-4 shrink-0 text-primary"
+                  />
+                )}
+              </span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                {detail}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <button
+        type="button"
+        disabled={locked}
+        aria-busy={busy}
+        onClick={onRun}
+        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+      >
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+        )}
+        {busy ? "Preparing your plan…" : "Generate Plan"}
+      </button>
     </aside>
   );
 }
